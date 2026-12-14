@@ -717,8 +717,8 @@ test("recognition settings stay hidden while recognition is off", async (t) => {
   if (!off) return;
   await openSettings(off.page, "Language");
   const tabs = await off.page.$$eval(".dialog [role=tab]", (nodes) => nodes.map((node) => node.textContent));
-  // The demo: no password or 2FA of the shared administrator.
-  assert.deepEqual(tabs, ["Language", "Labels", "Trash", "Users", "Version"]);
+  // The demo: no password or 2FA of the shared administrator; Backups shows, turned off.
+  assert.deepEqual(tabs, ["Language", "Labels", "Trash", "Users", "Backups", "Version"]);
   assert.equal(off.api.routes("GET /settings").length, 0);
 });
 

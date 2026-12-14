@@ -1736,6 +1736,9 @@
     sections.push(["labels", t("Этикетки")]);
     sections.push(["trash", t("Корзина")]);
     if (state.admin) sections.push(["users", t("Пользователи")]);
+    // Backups of the whole site (backups.js): administrators, where the
+    // module has them on, and in the demo turned off.
+    if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Версия")]);
     let current = sections.some(([key]) => key === section) ? section : sections[0][0];
     const body = el("div", { class: "settings-body" });
@@ -1765,7 +1768,15 @@
       // is pressed again or changed fills its old pane, which is off the page.
       const pane = el("div", { class: "settings-pane" });
       body.replaceChildren(pane);
-      if (current === "language") languageSection(pane);
+      if (current === "backups") {
+        window.SiteBackups.render(pane, {
+          apiBase: config.apiBase || "/api",
+          token: async () => (await currentSession()).getIdToken().getJwtToken(),
+          lang: I18n.lang,
+          demo: Boolean(config.demo),
+          contents: config.backupContents || {},
+        });
+      } else if (current === "language") languageSection(pane);
       else if (current === "version") versionSection(pane);
       else if (current === "users") usersSection(pane);
       else if (current === "labels") labelsSection(pane);

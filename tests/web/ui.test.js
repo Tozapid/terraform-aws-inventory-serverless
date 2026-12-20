@@ -26,7 +26,8 @@ function chromePath() {
   return candidates.find((file) => file && fs.existsSync(file));
 }
 
-// demo: the public demo, whose settings have no password or 2FA.
+// demo: a public demo with a server, whose settings have no password or 2FA;
+// "static" is the static demo (demo/web/), which shows every section.
 function config(recognition, demo = true) {
   return "window.INVENTORY_CONFIG = " + JSON.stringify({
     region: "eu-central-1",
@@ -34,7 +35,7 @@ function config(recognition, demo = true) {
     clientId: "test",
     apiBase: "/api",
     recognition,
-    demo: demo ? { email: ADMIN.email, password: ADMIN.password, reset: 6 } : null,
+    demo: demo ? { email: ADMIN.email, password: ADMIN.password, ...(demo === "static" ? { static: true } : {}) } : null,
   }) + ";";
 }
 
@@ -99,7 +100,7 @@ const CSP = [...fs.readFileSync(path.join(__dirname, "..", "..", "locals.tf"), "
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html", ".jpg": "image/jpeg" };
 const fold = (text) => String(text || "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
 
-// The API, kept in memory and filled like the hourly reset does. `calls` records every request.
+// The API, kept in memory and filled with the examples. `calls` records every request.
 function fakeApi() {
   const seed = JSON.parse(fs.readFileSync(path.join(SEED, "boxes.json"), "utf8")).boxes;
   const boxes = new Map();
@@ -680,7 +681,7 @@ test("the new password is typed twice", async (t) => {
   const opened = await openInventory(t, { demo: false });
   if (!opened) return;
   const { page } = opened;
-  await openSettings(page, "Password");
+  await openSettings(page, "Password and 2FA");
   await page.waitForSelector('.settings-body input[autocomplete="current-password"]');
   const [next, again] = await page.$$('.settings-body input[autocomplete="new-password"]');
   await page.type('.settings-body input[autocomplete="current-password"]', "old-Password-1");
@@ -699,7 +700,7 @@ test("two-factor authentication is turned on and off in the settings", async (t)
   const wiki = await openInventory(t, { demo: false });
   if (!wiki) return;
   const { page } = wiki;
-  await openSettings(page, "Two-factor authentication");
+  await openSettings(page, "Password and 2FA");
   await page.waitForSelector(".totp-status");
   assert.match(await text(page, ".totp-status"), /^Off\./);
 
@@ -709,7 +710,7 @@ test("two-factor authentication is turned on and off in the settings", async (t)
   assert.equal(await text(page, ".totp-secret"), "JBSW Y3DP EHPK 3PXP");
   await page.type('.settings-body input[autocomplete="one-time-code"]', "000000");
   await clickText(page, ".settings-body button", "Verify and turn on");
-  await until(async () => (await text(page, ".settings-body .error")) === "Wrong code", "wrong code message");
+  await until(async () => (await text(page, ".settings-group:last-child .error")) === "Wrong code", "wrong code message");
   await page.type('.settings-body input[autocomplete="one-time-code"]', TOTP_CODE);
   await clickText(page, ".settings-body button", "Verify and turn on");
   await until(async () => /^on Signing in needs a code/.test(await text(page, ".totp-status")), "status after turning on");
@@ -726,6 +727,14 @@ test("recognition settings stay hidden while recognition is off", async (t) => {
   // The demo: no password or 2FA of the shared administrator; Backups shows, turned off.
   assert.deepEqual(tabs, ["Language", "Labels", "Trash", "Users", "Backups", "Version"]);
   assert.equal(off.api.routes("GET /settings").length, 0);
+});
+
+test("the static demo shows every section of the settings", async (t) => {
+  const opened = await openInventory(t, { recognition: true, demo: "static" });
+  if (!opened) return;
+  await openSettings(opened.page, "Language");
+  const tabs = await opened.page.$$eval(".dialog [role=tab]", (nodes) => nodes.map((node) => node.textContent));
+  assert.deepEqual(tabs, ["Password and 2FA", "Recognition", "Language", "Labels", "Trash", "Users", "Backups", "Version"]);
 });
 
 test("recognition settings show when it is on", async (t) => {

@@ -30,7 +30,7 @@ variable "admin_password" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Permanent password of the first user, at least 12 characters with upper and lower case letters, a digit and a symbol; the demo publishes it and the reset puts it back. Empty: Cognito mails admin_email a temporary password instead."
+  description = "Permanent password of the first user, at least 12 characters with upper and lower case letters, a digit and a symbol; the demo publishes it. Empty: Cognito mails admin_email a temporary password instead."
 }
 
 variable "invite_emails" {
@@ -55,17 +55,6 @@ variable "url_ttl_seconds" {
   type        = number
   default     = 900
   description = "Lifetime of the signed upload forms returned by the API."
-}
-
-variable "reset_delay_hours" {
-  type        = number
-  default     = 0
-  description = "Hours after the first change through the API that the demo is wiped back to its initial state: the boxes of seed/boxes.json come back, the administrator gets admin_password back and other users go. 0, the default, turns the reset off. Nothing runs on a schedule: a demo nobody changes is not reset."
-
-  validation {
-    condition     = var.reset_delay_hours >= 0
-    error_message = "reset_delay_hours is a number of hours, 0 for no reset."
-  }
 }
 
 variable "access_logs_bucket" {

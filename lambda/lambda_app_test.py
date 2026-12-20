@@ -964,62 +964,6 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(self.urls, [])
 
 
-class ArmResetTest(unittest.TestCase):
-    """The first change of the demo schedules its reset once."""
-
-    def setUp(self):
-        self.calls = []
-        test = self
-
-        class Scheduler:
-            def create_schedule(self, **kwargs):
-                test.calls.append(kwargs)
-                if len(test.calls) > 1:
-                    error = Exception("exists")
-                    error.response = {"Error": {"Code": "ConflictException"}}
-                    raise error
-
-        self.env = mock.patch.dict(os.environ, {
-            "RESET_SCHEDULE_NAME": "demo-reset", "RESET_DELAY_HOURS": "6",
-            "RESET_FUNCTION_ARN": "arn:aws:lambda:eu-central-1:1:function:demo-reset",
-            "RESET_ROLE_ARN": "arn:aws:iam::1:role/demo-reset-scheduler",
-        })
-        self.env.start()
-        lambda_app._scheduler = Scheduler()
-        lambda_app._reset_armed_until = 0.0
-
-    def tearDown(self):
-        self.env.stop()
-        lambda_app._scheduler = None
-        lambda_app._reset_armed_until = 0.0
-
-    def test_reads_and_errors_start_nothing(self):
-        lambda_app.arm_reset("GET", 200)
-        lambda_app.arm_reset("POST", 400)
-        self.assertEqual(self.calls, [])
-
-    def test_first_change_schedules_once(self):
-        lambda_app.arm_reset("POST", 200)
-        lambda_app.arm_reset("PUT", 200)
-        self.assertEqual(len(self.calls), 1)
-        call = self.calls[0]
-        self.assertEqual(call["Name"], "demo-reset")
-        self.assertTrue(call["ScheduleExpression"].startswith("at(20"))
-        self.assertEqual(call["ActionAfterCompletion"], "DELETE")
-        self.assertEqual(call["Target"]["Arn"], "arn:aws:lambda:eu-central-1:1:function:demo-reset")
-
-    def test_a_waiting_reset_is_left_alone(self):
-        self.calls.append({})  # a reset is waiting already: the next call conflicts
-        lambda_app.arm_reset("DELETE", 204)
-        lambda_app.arm_reset("POST", 200)
-        self.assertEqual(len(self.calls), 2)  # one try, then ten minutes of quiet
-
-    def test_off_without_a_reset(self):
-        with mock.patch.dict(os.environ, {"RESET_SCHEDULE_NAME": ""}):
-            lambda_app.arm_reset("POST", 200)
-        self.assertEqual(self.calls, [])
-
-
 if __name__ == "__main__":
     unittest.main()
 
@@ -1279,3 +1223,29 @@ class RerunTest(unittest.TestCase):
         del self.table.rows[("USER#person@example.com", "SETTINGS")]
         self.assertEqual(call("POST", "/api/recognition/rerun", {"lang": "ru"})[0], 400)
         self.assertEqual(self.queued, [])
+
+
+# seed/boxes.json is what the static demo (demo/web/api.js) shows.
+class SeedTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(__file__).resolve().parent.parent / "seed"
+        self.boxes = json.loads((self.folder / "boxes.json").read_text(encoding="utf-8"))["boxes"]
+
+    def test_the_examples_pass_the_checks_of_the_page(self):
+        self.assertEqual(len({box["number"] for box in self.boxes}), len(self.boxes))
+        for box in self.boxes:
+            self.assertEqual(lambda_app.validate_number(box["number"]), box["number"])
+            self.assertEqual(lambda_app.clean_text(box["description"], 4000, "Описание"), box["description"])
+            self.assertEqual(lambda_app.clean_text(box["contents"], 20000, "Содержимое"), box["contents"])
+
+    def test_example_photos_exist(self):
+        for box in self.boxes:
+            if box["photo"]:
+                for name in (box["photo"] + ".jpg", box["photo"] + "-thumb.jpg"):
+                    self.assertTrue((self.folder / "photos" / name).is_file(), name)
+
+    def test_history_matches_the_card(self):
+        for box in self.boxes:
+            if box["history"]:
+                self.assertEqual(box["history"][0]["before"], "", box["number"])
+                self.assertEqual(box["history"][-1]["after"], box["contents"], box["number"])

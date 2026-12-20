@@ -299,6 +299,9 @@ dialog.modal::backdrop { background: var(--overlay); }
 .settings-body > p, .settings-pane > p { margin: 0; }
 /* The pane of the tab shown: its children are laid out as children of the body. */
 .settings-pane { display: contents; }
+.settings-group + .settings-group { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.settings-group > div { display: grid; gap: 12px; }
+.settings-group h3 { margin: 0 0 12px; font-size: 16px; }
 .settings-body .lang-select { justify-self: start; min-width: 200px; font-size: 14px; padding: 7px 10px; }
 
 fieldset.languages { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }

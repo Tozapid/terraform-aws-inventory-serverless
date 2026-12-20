@@ -456,10 +456,7 @@
       el("section", { class: "login-card" }, [
         el("img", { class: "login-mark", src: "/favicon.svg", alt: "" }),
         el("h1", {}, t("Инвентарь коробок")),
-        demo.email ? el("p", { class: "demo-note" }, [
-          t("Демо: {email} / {password}.", { email: demo.email, password: demo.password }),
-          demo.reset ? " " + t("Через {hours} ч после изменений все данные и пользователи стираются.", { hours: demo.reset }) : "",
-        ]) : null,
+        demo.email ? el("p", { class: "demo-note" }, t("Демо: {email} / {password}.", { email: demo.email, password: demo.password })) : null,
         form,
         el("div", { class: "login-lang" }, [
           el("a", { href: REPOSITORY, rel: "noopener" }, t("Исходный код на GitHub")),
@@ -1727,17 +1724,18 @@
     } catch (error) {
       // Offline or signed out: show what the current session allows.
     }
-    // The demo shares one administrator: a password or 2FA changed in Cognito
-    // would lock out the next visitor, and the reset only follows changes made
-    // through the API.
-    const sections = config.demo ? [] : [["password", t("Пароль")], ["totp", t("Двухфакторная аутентификация")]];
+    // Visitors of a demo with a server share one account: none may change its
+    // password or lock it behind their own authenticator app. The static demo
+    // shows every section; its answers refuse what it cannot do.
+    const shared = config.demo && !config.demo.static;
+    const sections = shared ? [] : [["security", t("Пароль и 2FA")]];
     if (config.recognition) sections.push(["recognition", t("Распознавание")]);
     sections.push(["language", t("Язык")]);
     sections.push(["labels", t("Этикетки")]);
     sections.push(["trash", t("Корзина")]);
     if (state.admin) sections.push(["users", t("Пользователи")]);
     // Backups of the whole site (backups.js): administrators, where the
-    // module has them on, and in the demo turned off.
+    // module has them on, and in a demo.
     if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Версия")]);
     let current = sections.some(([key]) => key === section) ? section : sections[0][0];
@@ -1773,7 +1771,7 @@
           apiBase: config.apiBase || "/api",
           token: async () => (await currentSession()).getIdToken().getJwtToken(),
           lang: I18n.lang,
-          demo: Boolean(config.demo),
+          demo: Boolean(shared),
           contents: config.backupContents || {},
         });
       } else if (current === "language") languageSection(pane);
@@ -1782,8 +1780,7 @@
       else if (current === "labels") labelsSection(pane);
       else if (current === "trash") trashSection(pane);
       else if (current === "recognition") recognitionSection(pane, wrap);
-      else if (current === "totp") totpSection(pane);
-      else passwordSection(pane, wrap);
+      else securitySection(pane);
     }
     document.querySelector(".dialog-wrap")?.remove();
     document.body.append(wrap);
@@ -2168,6 +2165,17 @@
   // The same drop-down as on the sign-in page; switching reloads the page.
   function languageSection(body) {
     body.append(languagePicker());
+  }
+
+  function securitySection(body) {
+    const password = el("div");
+    const totp = el("div");
+    body.append(
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Пароль")), password]),
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Двухфакторная аутентификация")), totp]),
+    );
+    passwordSection(password);
+    totpSection(totp);
   }
 
   function passwordSection(body) {

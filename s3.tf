@@ -88,7 +88,7 @@ resource "aws_s3_bucket" "media" {
   #checkov:skip=CKV2_AWS_62:Uploads are confirmed by the API. Bucket notifications are not needed.
   #checkov:skip=CKV_AWS_18:The bucket is private. Reads go through signed URLs issued by the API, which logs the caller.
   bucket = local.media_bucket
-  # The demo's media are the examples of the reset; a destroy takes them along.
+  # A destroy of a public demo takes its files along.
   force_destroy = var.demo
 }
 
